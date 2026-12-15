@@ -10,11 +10,12 @@ export type MenuLocale = 'zh-CN' | 'vi';
 
 let currentLocale: MenuLocale = 'vi';
 
-/** 切换菜单语言；默认 'vi'。供宿主/设置页在以后接入语言选择器时调用。 */
+/** 切换菜单语言；默认 'vi'，下次打开菜单时生效。 */
 export function setMenuLocale(locale: MenuLocale): void {
   currentLocale = locale;
 }
 
+/** 读取菜单与表情包共用的语言。 */
 export function getMenuLocale(): MenuLocale {
   return currentLocale;
 }
@@ -48,14 +49,17 @@ const VI: Record<string, string> = {
   'meme.chat': 'Hình minh họa trong cuộc trò chuyện',
   'meme.other': 'Khác',
   'tool.balance': 'Xem số dư',
+  'tool.balanceList': 'Tra cứu theo nhà cung cấp',
   'tool.environment': 'Tra cứu thời tiết',
   'tool.todo': 'Công việc cần làm',
+  'tool.note': 'Ghi chú',
   'tool.whisper': 'Thì thầm',
   'tool.chat': 'Cuộc trò chuyện',
   'tool.sleep': 'Ngủ',
   'tool.wake': 'Dậy',
   'tool.home': 'Trở về chỗ ban đầu',
   'tool.reload': 'Tải lại cấu hình',
+  'open.site': 'Mở phần mềm / trang web',
   'open.desktop': 'Mở phần mềm',
   'open.standalone': 'Mở cài đặt AI',
   'open.web': 'Mở trang web',
@@ -108,14 +112,17 @@ const ZH: Record<string, string> = {
   'meme.chat': '纳入对话的配图',
   'meme.other': '其他',
   'tool.balance': '查看余额',
+  'tool.balanceList': '查询列表',
   'tool.environment': '查询天气',
   'tool.todo': '待办事项',
+  'tool.note': '笔记',
   'tool.whisper': '碎碎念',
   'tool.chat': '对话',
   'tool.sleep': '睡觉',
   'tool.wake': '起来',
   'tool.home': '回到初始位置',
   'tool.reload': '重载配置',
+  'open.site': '打开软件 / 网站',
   'open.desktop': '打开软件',
   'open.standalone': '打开 AI 设置',
   'open.web': '打开网站',

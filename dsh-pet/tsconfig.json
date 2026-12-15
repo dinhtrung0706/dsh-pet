@@ -13,8 +13,6 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true,
-    "declaration": true,
-    "emitDeclarationOnly": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },

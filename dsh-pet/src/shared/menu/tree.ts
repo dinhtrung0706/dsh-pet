@@ -6,7 +6,8 @@
  * @module dsh-pet/src/shared/menu/tree
  */
 import { DISPLAY_HOTKEY_HINTS, DISPLAY_ORDER } from '../display-hotkey.ts';
-import { type Animations, type Category, type PetDisplay } from '../types.ts';
+import { type Animations, type Category } from '../types.ts';
+import { MENU_LABELS } from './catalog.ts';
 import { t } from './i18n.ts';
 import type { MenuBranch, MenuLeaf, MenuMoreItem, MenuNode } from './types.ts';
 
@@ -19,30 +20,38 @@ const SLEEP_ALLOWED_ACTIONS: readonly string[] = ['sleep', 'wake', 'home', 'set-
 export const isSleepAllowedAction = (action: string | undefined): boolean =>
   action !== undefined && SLEEP_ALLOWED_ACTIONS.includes(action);
 
-/** 四个显示位置的菜单文案；键是 {@link DISPLAY_ORDER} 的元素，顺序以那边为准。 */
-const DISPLAY_LABELS: Readonly<Record<PetDisplay, string>> = {
-  web: t('display.web'),
-  desktop: t('display.desktop'),
-  both: t('display.both'),
-  none: t('display.none'),
-};
-
 /** 「显示位置」子菜单：两端注入同一份，文案与设置页的显示位置下拉框一致。
  *  两端各写一份必然漂移，而这一项语义对称：桌面端用它把宠物送走，浏览器端用它送到桌面。
  *  「都不」是单向门（恢复入口是设置页），其余三个值都能从某一端改回来。
  *  右侧键帽由 `1`-`4` 数字键的同一份顺序派生，改顺序只改 {@link DISPLAY_ORDER}。 */
 export const displayMenuBranch = (): MenuBranch => ({
-  label: t('menu.display'),
+  id: 'display',
+  label: MENU_LABELS.display,
   children: DISPLAY_ORDER.map((display, index): MenuLeaf => ({
-    label: DISPLAY_LABELS[display],
+    label: t('display.' + display),
     action: 'set-display',
     display,
     hint: DISPLAY_HOTKEY_HINTS[index],
   })),
 });
 
-/** 第三方菜单项统一收在这个一级菜单下（宿主自己的菜单项不进这里）。 */
-export const MORE_MENU_LABEL = t('menu.more');
+/** 「查询列表」子菜单：列出全部已注册的余额服务商，点一项就用那一家手动查一次。
+ *  目录为空（一个服务商都没注册）时返回 null，菜单里不出现空的「查询列表」。 */
+export const balanceProvidersBranch = (providers: readonly { id: string; name: string }[]): MenuBranch | null =>
+  providers.length > 0
+    ? {
+        id: 'balance-list',
+        label: MENU_LABELS['balance-list'],
+        children: providers.map((provider): MenuLeaf => ({
+          label: provider.name,
+          action: 'show-balance-provider',
+          provider: provider.id,
+        })),
+      }
+    : null;
+
+/** 第三方菜单的默认文案；构建菜单时从 MENU_LABELS 读取切换语言后的文案。 */
+export const MORE_MENU_LABEL = MENU_LABELS.more;
 
 /** 从 /state 的 sections.menu.data 里读出本端要显示的第三方菜单项。
  *  target 等于本端身份或 both 才收；target 缺失或不认识时按 both 处理——老宿主没有这个字段，
@@ -94,14 +103,14 @@ export function buildMoreBranch(items: readonly MenuMoreItem[]): MenuBranch | nu
     }
     branch.children.push({ label: item.label, action: 'third-party', owner: item.owner });
   }
-  return children.length > 0 ? { label: MORE_MENU_LABEL, children } : null;
+  return children.length > 0 ? { id: 'more', label: MENU_LABELS.more, children } : null;
 }
 
-/** 事件名 → 分类标签（无映射时用事件名本身）。 */
-const EVENT_LABELS: Record<string, string> = {
-  balance: t('event.balance'),
-  whisper: t('event.whisper'),
-  workStatus: t('event.workStatus'),
+/** 事件名 → 分类翻译键（无映射时用事件名本身）。 */
+const EVENT_LABEL_KEYS: Record<string, string> = {
+  balance: 'event.balance',
+  whisper: 'event.whisper',
+  workStatus: 'event.workStatus',
 };
 
 /** 把动画名包成叶子。 */
@@ -134,10 +143,11 @@ export function buildMenuTree(animations: Animations): MenuNode[] {
       if (typeof slot === 'string') names.push(slot);
       else names.push(...slot);
     }
-    if (names.length) groups.push({ label: EVENT_LABELS[key] ?? key, children: names.map(leaf) });
+    const labelKey = EVENT_LABEL_KEYS[key];
+    if (names.length) groups.push({ label: labelKey ? t(labelKey) : key, children: names.map(leaf) });
   }
   if (!groups.length) return [];
-  return [{ label: t('menu.actions'), children: groups }];
+  return [{ id: 'anim', label: MENU_LABELS.anim, children: groups }];
 }
 
 /** 该动画是否属于 noMirror 分类（文字类）：朝右镜像时点播前强制朝左，避免文字镜像。 */

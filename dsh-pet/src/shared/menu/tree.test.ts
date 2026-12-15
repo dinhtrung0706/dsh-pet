@@ -8,7 +8,60 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildMoreBranch, isSleepAllowedAction, readMenuItems } from './tree.ts';
+import { MENU_LABELS } from './catalog.ts';
+import { applyMenuConfig } from './filter.ts';
+import { setMenuLocale } from './i18n.ts';
+import { buildMemeBranch } from './memes.ts';
+import {
+  balanceProvidersBranch,
+  buildMenuTree,
+  buildMoreBranch,
+  displayMenuBranch,
+  isSleepAllowedAction,
+  readMenuItems,
+} from './tree.ts';
+
+test('切换菜单语言：按稳定 id 排序，分支和子项在下次展开时改用当前语言', () => {
+  const labels = () => {
+    const display = displayMenuBranch();
+    const providers = balanceProvidersBranch([{ id: 'example', name: 'Example' }]);
+    const more = buildMoreBranch([{ owner: 'plugin', label: 'Demo' }]);
+    const meme = buildMemeBranch({ memes: { demo: '示例' } });
+    const [anim] = buildMenuTree({
+      idle: [],
+      turn: [],
+      clicks: [],
+      drag: [],
+      moves: { actions: [], default: {} },
+      categories: [],
+      events: { workStatus: ['demo'] },
+    });
+    assert.ok(providers && more && meme && anim && 'children' in anim);
+    const tree = applyMenuConfig(
+      [display, providers, more, meme, anim, { action: 'note', label: MENU_LABELS.note }],
+      ['note', 'balance-list', 'meme', 'anim', 'display', 'more'],
+    );
+    return [...tree.map((node) => node.label), display.children[0]?.label, anim.children[0]?.label];
+  };
+  const vietnamese = labels();
+  assert.deepEqual(vietnamese, [
+    'Ghi chú',
+    'Tra cứu theo nhà cung cấp',
+    'Hình minh họa',
+    'Hành động',
+    'Vị trí hiển thị',
+    'Thêm',
+    'Chỉ trên web',
+    'Trạng thái làm việc',
+  ]);
+  setMenuLocale('zh-CN');
+  try {
+    assert.deepEqual(labels(), ['笔记', '查询列表', '配图', '动作', '显示位置', '更多', '仅网页', '工作状态']);
+  } finally {
+    setMenuLocale('vi');
+  }
+  assert.deepEqual(labels(), vietnamese);
+});
 
 describe('isSleepAllowedAction —— 睡着时仍然放行的动作', () => {
   test('睡觉 / 起来 / 维护类 / 第三方菜单项放行', () => {
@@ -18,11 +71,34 @@ describe('isSleepAllowedAction —— 睡着时仍然放行的动作', () => {
   });
 
   test('打扰类一律不放行（对话 / 碎碎念 / 余额 / 待办 / 动作点播）', () => {
-    for (const action of ['chat', 'whisper', 'show-balance', 'todo']) {
+    for (const action of ['chat', 'whisper', 'show-balance', 'show-balance-provider', 'todo']) {
       assert.equal(isSleepAllowedAction(action), false, action + ' 应被拒');
     }
     // 点播动画的叶子只有 anim、没有 action
     assert.equal(isSleepAllowedAction(undefined), false);
+  });
+});
+
+describe('balanceProvidersBranch —— 「查询列表」：按注册顺序列出余额服务商', () => {
+  test('没有注册的服务商 → null（菜单里不出现空子菜单）', () => {
+    assert.equal(balanceProvidersBranch([]), null);
+  });
+
+  test('一项 = 一个叶子，label 用展示名、provider 带 id', () => {
+    assert.deepEqual(
+      balanceProvidersBranch([
+        { id: 'commandcode', name: 'Command Code' },
+        { id: 'opencode-go', name: 'OpenCode Go' },
+      ]),
+      {
+        id: 'balance-list',
+        label: 'Tra cứu theo nhà cung cấp',
+        children: [
+          { label: 'Command Code', action: 'show-balance-provider', provider: 'commandcode' },
+          { label: 'OpenCode Go', action: 'show-balance-provider', provider: 'opencode-go' },
+        ],
+      },
+    );
   });
 });
 
@@ -37,6 +113,7 @@ describe('buildMoreBranch —— 「更多」：label 唯一平铺，重名收�
       { owner: '小游戏', label: '弹弓' },
     ];
     assert.deepEqual(buildMoreBranch(items), {
+      id: 'more',
       label: 'Thêm',
       children: [
         { label: '今日积分', action: 'third-party', owner: '状态桥' },
@@ -51,6 +128,7 @@ describe('buildMoreBranch —— 「更多」：label 唯一平铺，重名收�
       { owner: '插件B', label: '签到' },
     ];
     assert.deepEqual(buildMoreBranch(items), {
+      id: 'more',
       label: 'Thêm',
       children: [
         { label: '插件A', children: [{ label: '签到', action: 'third-party', owner: '插件A' }] },
@@ -67,6 +145,7 @@ describe('buildMoreBranch —— 「更多」：label 唯一平铺，重名收�
       { owner: '插件B', label: '查积分' },
     ];
     assert.deepEqual(buildMoreBranch(items), {
+      id: 'more',
       label: 'Thêm',
       children: [
         {
@@ -94,6 +173,7 @@ describe('buildMoreBranch —— 「更多」：label 唯一平铺，重名收�
       { owner: '插件B', label: '签到' },
     ];
     assert.deepEqual(buildMoreBranch(items), {
+      id: 'more',
       label: 'Thêm',
       children: [
         { label: '插件A', children: [{ label: '签到', action: 'third-party', owner: '插件A' }] },
@@ -111,10 +191,12 @@ describe('buildMoreBranch —— 「更多」：label 唯一平铺，重名收�
       ],
     };
     assert.deepEqual(buildMoreBranch(readMenuItems(data, 'desktop')), {
+      id: 'more',
       label: 'Thêm',
       children: [{ label: '签到', action: 'third-party', owner: '插件B' }],
     });
     assert.deepEqual(buildMoreBranch(readMenuItems(data, 'web')), {
+      id: 'more',
       label: 'Thêm',
       children: [{ label: '签到', action: 'third-party', owner: '插件A' }],
     });

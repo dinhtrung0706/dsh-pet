@@ -139,8 +139,14 @@ try {
   const keys = Object.keys(conf.memes ?? {});
   const onDisk = new Set(memePngs.map((n) => n.slice(0, -'.png'.length)));
   const missing = keys.filter((k) => !onDisk.has(k));
-  const extra = [...onDisk].filter((k) => !keys.includes(k));
-  if (!missing.length && !extra.length) ok(`memes mapping aligned (${keys.length} keys = ${memePngs.length} png)`);
+  // 越南语变体与基础图共用配置键；缺少基础图时仍要报告，不能让变体替它通过检查。
+  const extra = [...onDisk].filter((key) => {
+    if (keys.includes(key)) return false;
+    if (!key.endsWith('.vi')) return true;
+    const base = key.slice(0, -'.vi'.length);
+    return !onDisk.has(base) || !keys.includes(base);
+  });
+  if (!missing.length && !extra.length) ok(`memes mapping aligned (${keys.length} keys, ${memePngs.length} png)`);
   else
     console.log(
       `[prepack-check] note: memes 键与图片不齐 —— 缺图 ${missing.length} 条${

@@ -34,6 +34,7 @@ const defaults = {
       tiltGravity: true,
       shakeThrow: true,
       dragSpring: true,
+      flightTilt: true,
     },
     whisperModel: { provider: '', model: '' },
     chatModel: { provider: '', model: '' },
@@ -134,6 +135,28 @@ async function save(page) {
     saveButton(page).click(),
   ]);
 }
+
+test('menu settings default to Vietnamese and switch labels without saving', async (t) => {
+  const { page, writes } = await open(t);
+  const language = page.locator('select:has(option[value="vi"])');
+  assert.equal(await language.inputValue(), 'vi');
+  const summary = page.locator('.dsh-pet-cfg__menuSummary');
+  const checkMenu = async (notes, providers) => {
+    // 面板会在外部滚动时关闭，先让浏览器把按钮滚进视口。
+    await summary.scrollIntoViewIfNeeded();
+    await summary.click();
+    const panel = page.getByRole('dialog', { name: 'Right-click menu' });
+    assert.equal(await panel.locator('[data-menu-id="note"] .dsh-pet-cfg__menuName').innerText(), notes);
+    assert.equal(await panel.locator('[data-menu-id="balance-list"] .dsh-pet-cfg__menuName').innerText(), providers);
+    await page.keyboard.press('Escape');
+  };
+  await checkMenu('Ghi chú', 'Tra cứu theo nhà cung cấp');
+  await language.selectOption('zh-CN');
+  await checkMenu('笔记', '查询列表');
+  await language.selectOption('vi');
+  await checkMenu('Ghi chú', 'Tra cứu theo nhà cung cấp');
+  assert.deepEqual(writes, []);
+});
 
 test('config save errors: write failures keep edits visible and allow a retry', async (t) => {
   let attempts = 0;
